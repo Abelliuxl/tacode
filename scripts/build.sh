@@ -34,4 +34,7 @@ codesign --force --sign - --timestamp=none "$app"
 codesign --verify --strict --verbose "$app"
 rm -rf dist/Tacode.app
 mv "$app" dist/
-du -sh dist/Tacode.app
+rm -rf /Applications/Tacode.app
+ditto dist/Tacode.app /Applications/Tacode.app
+codesign --verify --strict --verbose /Applications/Tacode.app
+du -sh dist/Tacode.app /Applications/Tacode.app

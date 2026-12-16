@@ -1,6 +1,9 @@
 package main
 
 import (
+	"image/png"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -13,13 +16,39 @@ func TestFontSettings(t *testing.T) {
 	if choices[0] != defaultFamily || !slices.Contains(choices, "Menlo") {
 		t.Fatalf("missing built-in or system font")
 	}
-	a := application{family: readFamily()}
-	if a.family != defaultFamily || !doubleWidth(editorFont(a.family)) {
+	a := application{family: readFamily(), fontSize: readFontSize()}
+	if a.family != defaultFamily || a.fontSize != defaultFontSize || !doubleWidth(editorFont(a.family)) {
 		t.Fatal("the default needs two Latin characters per Han character")
 	}
 	screen := ui.NewTester(func(c *ui.Context) {
 		a.drawSettings(c, choices)
-	}, 402, 230)
+	}, 420, 272)
+	save := func(file string) {
+		if dir := os.Getenv("TACODE_SCREENSHOTS"); dir != "" {
+			f, err := os.Create(filepath.Join(dir, file+".png"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer f.Close()
+			if err := png.Encode(f, screen.Image()); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	save("settings-light")
+	screen.SetDark(true)
+	save("settings-dark")
+	screen.SetDark(false)
+
+	click(t, screen, "放大字号")
+	if a.fontSize != defaultFontSize+1 || readFontSize() != defaultFontSize+1 {
+		t.Fatalf("font size did not increase: got %v, persisted %v", a.fontSize, readFontSize())
+	}
+	click(t, screen, "缩小字号")
+	if a.fontSize != defaultFontSize || readFontSize() != defaultFontSize {
+		t.Fatalf("font size did not decrease: got %v, persisted %v", a.fontSize, readFontSize())
+	}
+
 	screen.ClickAt(160, 34)
 	screen.Key(ui.Cmd, ui.KeyA)
 	screen.Type("Menlo")
@@ -30,8 +59,9 @@ func TestFontSettings(t *testing.T) {
 	if !screen.HasText("中英文宽度未按 2∶1 对齐") {
 		t.Fatal("no warning for non-aligned fallback")
 	}
+	click(t, screen, "放大字号")
 	click(t, screen, "恢复默认")
-	if a.family != defaultFamily || readFamily() != defaultFamily {
+	if a.family != defaultFamily || readFamily() != defaultFamily || a.fontSize != defaultFontSize || readFontSize() != defaultFontSize {
 		t.Fatal("reset did not persist")
 	}
 	storePreference("font", "A font no longer installed")

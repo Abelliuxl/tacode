@@ -3,8 +3,11 @@ package main
 import "github.com/egoist/mygo/ui"
 
 const (
-	defaultFamily = "Tacode Mono"
-	writingFont   = defaultFamily + ", Hiragino Sans GB, monospace"
+	defaultFamily            = "Tacode Mono"
+	writingFont              = defaultFamily + ", Hiragino Sans GB, monospace"
+	defaultFontSize  float32 = 14
+	minFontSize      float32 = 11
+	maxFontSize      float32 = 28
 )
 
 func init() {
@@ -19,13 +22,27 @@ func init() {
 	}
 }
 
+func clampFontSize(size float32) float32 {
+	if size < minFontSize {
+		return minFontSize
+	}
+	if size > maxFontSize {
+		return maxFontSize
+	}
+	return size
+}
+
 func editorFont(family string) ui.Font {
+	return editorFontWithSize(family, defaultFontSize)
+}
+
+func editorFontWithSize(family string, size float32) ui.Font {
 	stack := writingFont
 	if family != "" && family != defaultFamily {
 		stack = family + ", " + stack
 	}
 	// Keep full-width punctuation intact and avoid ligatures across cells.
-	return ui.Font{Family: stack, Size: 16, Features: "liga=0,calt=0,kern=0"}
+	return ui.Font{Family: stack, Size: clampFontSize(size), Features: "liga=0,calt=0,kern=0"}
 }
 
 // Check the actual shaped advances, including fallback fonts. A font's

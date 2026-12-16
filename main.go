@@ -20,6 +20,7 @@ type application struct {
 	scratch  *mygo.Window
 	settings *mygo.Window
 	family   string
+	fontSize float32
 }
 
 type sheet struct {
@@ -42,6 +43,7 @@ func (a *application) configure() {
 	mygo.App.SetLanguages("zh-Hans")
 	mygo.Theme.SetSource(readAppearance())
 	a.family = readFamily()
+	a.fontSize = readFontSize()
 	a.windows = make(map[*mygo.Window]*sheet)
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
 		for _, s := range a.windows {
@@ -72,11 +74,13 @@ func (a *application) configure() {
 
 func (a *application) window(doc *mygo.Document[fileVersion]) *mygo.Window {
 	s := &sheet{doc: doc, page: newPage(doc.Content().buffer)}
-	s.page.edit.Font = editorFont(a.family)
+	s.page.edit.Font = editorFontWithSize(a.family, a.currentFontSize())
 	w := mygo.NewWindow(mygo.WindowOptions{
 		Title: doc.Name(), Width: 820, Height: 600, MinWidth: 344, MinHeight: 220,
-		TitleBarStyle: mygo.TitleBarHiddenInset, TitleBarHeight: barHeight,
-		TrafficLightPosition: &mygo.Point{X: 16, Y: (barHeight - 14) / 2},
+		BackgroundColor:      "light-dark(#fdfcf8, #1c1e20)",
+		TitleBarStyle:        mygo.TitleBarHiddenInset,
+		TitleBarHeight:       barHeight,
+		TrafficLightPosition: &mygo.Point{X: 14, Y: (barHeight - 14) / 2},
 		StateKey:             "editor",
 		Content: ui.View(func(c *ui.Context) {
 			s.sync()
@@ -211,6 +215,10 @@ func (a *application) menu() *mygo.Menu {
 		}},
 		{Label: "显示", Submenu: []*mygo.MenuItem{
 			action("切换 Markdown 预览", "Cmd+Shift+P", func(s *sheet) { s.page.setPreview(!s.page.preview) }),
+			mygo.Separator(),
+			{Label: "放大字体", Accelerator: "Cmd+=", Click: func(*mygo.MenuItem, *mygo.Window) { a.changeFontSize(a.currentFontSize() + 1) }},
+			{Label: "缩小字体", Accelerator: "Cmd+-", Click: func(*mygo.MenuItem, *mygo.Window) { a.changeFontSize(a.currentFontSize() - 1) }},
+			{Label: "实际大小", Accelerator: "Cmd+0", Click: func(*mygo.MenuItem, *mygo.Window) { a.changeFontSize(defaultFontSize) }},
 			mygo.Separator(), appearance("跟随系统", mygo.ThemeSystem), appearance("浅色", mygo.ThemeLight), appearance("深色", mygo.ThemeDark),
 			mygo.Separator(), {Role: mygo.RoleToggleFullScreen},
 		}},

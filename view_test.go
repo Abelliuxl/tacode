@@ -107,7 +107,7 @@ func TestCommandClick(t *testing.T) {
 
 func TestLayout(t *testing.T) {
 	const src = "# 海边散步\n\n雨停了，下午沿着海岸线走了很远。\n\n## 随身带的东西\n\n- 一本空白笔记本\n- 铅笔和胶片相机\n- 一小盒 **薄荷糖**\n\n> 潮水退去的时候，礁石上会留下小小的水洼。\n\n参考路线：https://example.org/coast/walk\n"
-	_, screen := testPage(src)
+	p, screen := testPage(src)
 	save := func(file string) {
 		if dir := os.Getenv("TACODE_SCREENSHOTS"); dir != "" {
 			f, err := os.Create(filepath.Join(dir, file+".png"))
@@ -121,6 +121,12 @@ func TestLayout(t *testing.T) {
 		}
 	}
 	save("light")
+	p.edit.Run(editor.Find)
+	screen.Frame()
+	screen.Type("海边")
+	save("find-light")
+	screen.Key(0, ui.KeyEscape)
+	screen.Frame()
 	click(t, screen, "预览 Markdown")
 	screen.Advance(time.Second)
 	save("preview")
@@ -129,6 +135,11 @@ func TestLayout(t *testing.T) {
 	click(t, screen, "返回编辑")
 	screen.Advance(time.Second)
 	save("dark")
+	p.edit.Run(editor.Find)
+	screen.Frame()
+	save("find-dark")
+	screen.Key(0, ui.KeyEscape)
+	screen.Frame()
 	screen.SetSize(344, 220)
 	screen.Type("修改")
 	save("narrow")
