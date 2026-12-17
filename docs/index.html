@@ -1,0 +1,1214 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tacode — 为中文与代码而生的 macOS 轻量纯文本编辑器</title>
+  <meta name="description" content="Tacode 是一款基于 Go 与 MyGo 构建的 macOS 原生轻量纯文本编辑器：每文稿一窗口、中英文 2∶1 严格等宽、按需 Markdown 预览、轻量词法语法高亮、零 CGO 单应用。" />
+  <link rel="icon" type="image/png" href="images/favicon.png" />
+
+  <!-- Open Graph / Social -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://abelliuxl.github.io/tacode/" />
+  <meta property="og:title" content="Tacode — macOS 轻量纯文本与 Markdown 编辑器" />
+  <meta property="og:description" content="中英文 2∶1 严格等宽 · 按需 Markdown 预览 · 轻量词法语法高亮 · Go + MyGo 零 CGO 原生渲染。" />
+  <meta property="og:image" content="https://abelliuxl.github.io/tacode/images/og-cover.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Tacode — macOS 轻量纯文本与 Markdown 编辑器" />
+  <meta name="twitter:description" content="中英文 2∶1 严格等宽 · 按需 Markdown 预览 · 轻量词法语法高亮 · Go + MyGo 原生渲染。" />
+  <meta name="twitter:image" content="https://abelliuxl.github.io/tacode/images/og-cover.png" />
+
+  <script>
+    (function () {
+      var saved = localStorage.getItem('tacode-theme');
+      var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      var theme = saved || (prefersDark ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+  </script>
+
+  <style>
+    :root {
+      --paper: #fdfcf8;
+      --chrome: #f5f3ec;
+      --surface: #ffffff;
+      --divider: #e5e1d7;
+      --divider-strong: #d6d0c3;
+      --ink: #24282b;
+      --muted: #666d73;
+      --subtle: #8b9094;
+      --accent: #0d7471;
+      --accent-hover: #0a5f5d;
+      --accent-soft: rgba(13, 116, 113, 0.10);
+      --accent-border: rgba(13, 116, 113, 0.24);
+      --url: #0b6682;
+      --gold-soft: rgba(217, 159, 38, 0.12);
+      --warn-bg: rgba(180, 112, 18, 0.09);
+      --warn-ink: #8f5308;
+      --shadow-sm: 0 1px 2px rgba(20, 24, 28, 0.05), 0 4px 12px rgba(20, 24, 28, 0.04);
+      --shadow-md: 0 8px 30px rgba(20, 24, 28, 0.07);
+      --nav-bg: rgba(253, 252, 248, 0.82);
+      --kbd-bg: #f5f3ec;
+      --kbd-shadow: #dcd7cb;
+      --code-bg: #f3f0e7;
+    }
+
+    html[data-theme="dark"] {
+      --paper: #1c1e20;
+      --chrome: #232629;
+      --surface: #25292d;
+      --divider: #2f3338;
+      --divider-strong: #3c4248;
+      --ink: #e4e6e9;
+      --muted: #939aa2;
+      --subtle: #6e757d;
+      --accent: #5ec0b8;
+      --accent-hover: #74ccc5;
+      --accent-soft: rgba(94, 192, 184, 0.14);
+      --accent-border: rgba(94, 192, 184, 0.30);
+      --url: #6cb4e8;
+      --gold-soft: rgba(240, 189, 99, 0.12);
+      --warn-bg: rgba(245, 179, 66, 0.12);
+      --warn-ink: #f0bd63;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.24), 0 6px 16px rgba(0, 0, 0, 0.20);
+      --shadow-md: 0 12px 36px rgba(0, 0, 0, 0.34);
+      --nav-bg: rgba(28, 30, 32, 0.82);
+      --kbd-bg: #2a2e33;
+      --kbd-shadow: #141618;
+      --code-bg: #24282c;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", sans-serif;
+      background-color: var(--paper);
+      color: var(--ink);
+      line-height: 1.65;
+      transition: background-color 0.25s ease, color 0.25s ease;
+      overflow-x: hidden;
+    }
+
+    /* Subtle paper radial ambience */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: -1;
+      background:
+        radial-gradient(640px 420px at 14% -6%, var(--accent-soft), transparent 70%),
+        radial-gradient(560px 380px at 88% 8%, var(--gold-soft), transparent 72%);
+    }
+
+    a {
+      color: var(--url);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Navbar */
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--nav-bg);
+      backdrop-filter: saturate(180%) blur(14px);
+      -webkit-backdrop-filter: saturate(180%) blur(14px);
+      border-bottom: 1px solid var(--divider);
+    }
+
+    .nav-inner {
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--ink);
+      font-weight: 650;
+      font-size: 16px;
+      letter-spacing: -0.01em;
+    }
+
+    .brand:hover {
+      text-decoration: none;
+    }
+
+    .brand img {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-size: 14px;
+    }
+
+    .nav-links a {
+      color: var(--muted);
+      transition: color 0.15s ease;
+    }
+
+    .nav-links a:hover {
+      color: var(--ink);
+      text-decoration: none;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--divider);
+      background: var(--chrome);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-family: inherit;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--divider-strong);
+      background: var(--surface);
+      text-decoration: none;
+    }
+
+    .icon-btn svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 64px 0 40px;
+      text-align: center;
+    }
+
+    .hero-icon-wrap {
+      display: inline-flex;
+      position: relative;
+      margin-bottom: 20px;
+    }
+
+    .hero-icon {
+      width: 108px;
+      height: 108px;
+      filter: drop-shadow(0 14px 24px rgba(13, 60, 58, 0.16));
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hero-icon:hover {
+      transform: translateY(-3px) rotate(-1.5deg);
+    }
+
+    .version-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      margin-bottom: 18px;
+    }
+
+    .version-pill .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    h1 {
+      font-size: clamp(32px, 5vw, 50px);
+      line-height: 1.18;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      max-width: 760px;
+      margin: 0 auto 16px;
+    }
+
+    .hero-accent {
+      color: var(--accent);
+    }
+
+    .hero-lead {
+      max-width: 640px;
+      margin: 0 auto 28px;
+      font-size: 16.5px;
+      color: var(--muted);
+      line-height: 1.72;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 44px;
+      padding: 0 22px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fdfcf8;
+      font-size: 15px;
+      font-weight: 600;
+      box-shadow: 0 6px 18px rgba(13, 116, 113, 0.24);
+      transition: all 0.16s ease;
+    }
+
+    html[data-theme="dark"] .btn-primary {
+      color: #111a19;
+      box-shadow: 0 6px 20px rgba(94, 192, 184, 0.22);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+      text-decoration: none;
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 44px;
+      padding: 0 20px;
+      border-radius: 10px;
+      border: 1px solid var(--divider-strong);
+      background: var(--chrome);
+      color: var(--ink);
+      font-size: 15px;
+      font-weight: 500;
+      transition: all 0.16s ease;
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface);
+      transform: translateY(-1px);
+      text-decoration: none;
+    }
+
+    .hero-meta {
+      font-size: 13px;
+      color: var(--subtle);
+      margin-bottom: 40px;
+    }
+
+    /* Interactive Showcase Stage */
+    .stage {
+      max-width: 920px;
+      margin: 0 auto;
+    }
+
+    .stage-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      padding: 4px;
+      border-radius: 11px;
+      background: var(--chrome);
+      border: 1px solid var(--divider);
+      gap: 4px;
+    }
+
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13.5px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-family: inherit;
+    }
+
+    .seg-btn:hover {
+      color: var(--ink);
+    }
+
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .stage-frame {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 360px;
+    }
+
+    .stage-img {
+      width: 100%;
+      max-width: 880px;
+      height: auto;
+      display: block;
+      transition: opacity 0.2s ease, transform 0.25s ease;
+    }
+
+    .stage-img.compact {
+      max-width: 480px;
+    }
+
+    .stage-caption {
+      margin-top: 4px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    /* Sections */
+    section.block {
+      padding: 76px 0;
+      border-top: 1px solid var(--divider);
+    }
+
+    .section-head {
+      max-width: 640px;
+      margin: 0 auto 44px;
+      text-align: center;
+    }
+
+    .eyebrow {
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+
+    h2 {
+      font-size: clamp(24px, 3.4vw, 34px);
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+    }
+
+    .section-sub {
+      font-size: 15.5px;
+      color: var(--muted);
+    }
+
+    /* Features Grid */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--chrome);
+      border: 1px solid var(--divider);
+      border-radius: 14px;
+      padding: 24px;
+      transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .card:hover {
+      border-color: var(--accent-border);
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+
+    .card-icon svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .card h3 {
+      font-size: 16.5px;
+      font-weight: 650;
+      margin-bottom: 8px;
+      letter-spacing: -0.01em;
+    }
+
+    .card p {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.68;
+    }
+
+    /* Split Typography & Icons Section */
+    .split-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 28px;
+      align-items: center;
+    }
+
+    .specimen-box {
+      background: var(--surface);
+      border: 1px solid var(--divider);
+      border-radius: 14px;
+      padding: 26px 28px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .specimen-code {
+      font-family: "Sarasa Mono SC", "SF Mono", Menlo, "Hiragino Sans GB", monospace;
+      font-size: 15px;
+      line-height: 1.85;
+      color: var(--ink);
+      overflow-x: auto;
+      white-space: pre;
+      padding: 16px 18px;
+      border-radius: 10px;
+      background: var(--paper);
+      border: 1px solid var(--divider);
+      margin-bottom: 16px;
+    }
+
+    .specimen-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .specimen-badge .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .doc-icons-card {
+      background: var(--chrome);
+      border: 1px solid var(--divider);
+      border-radius: 14px;
+      padding: 28px 24px;
+      text-align: center;
+    }
+
+    .doc-icons-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 26px;
+      margin-bottom: 18px;
+    }
+
+    .doc-icons-row img {
+      width: 112px;
+      height: 112px;
+      filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.14));
+      transition: transform 0.25s ease;
+    }
+
+    .doc-icons-row img:hover {
+      transform: translateY(-4px);
+    }
+
+    .doc-icons-card h3 {
+      font-size: 16px;
+      margin-bottom: 6px;
+    }
+
+    .doc-icons-card p {
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    /* Shortcuts Grid */
+    .shortcuts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    .shortcut-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      border-radius: 11px;
+      background: var(--chrome);
+      border: 1px solid var(--divider);
+      font-size: 14px;
+    }
+
+    .shortcut-desc {
+      color: var(--ink);
+    }
+
+    .shortcut-keys {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 26px;
+      height: 26px;
+      padding: 0 7px;
+      border-radius: 6px;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+      font-size: 12.5px;
+      font-weight: 550;
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid var(--divider-strong);
+      box-shadow: 0 1px 0 var(--kbd-shadow);
+    }
+
+    /* Download Section */
+    .download-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+      margin-bottom: 24px;
+    }
+
+    .dl-card {
+      background: var(--chrome);
+      border: 1px solid var(--divider);
+      border-radius: 14px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    .dl-card.featured {
+      border-color: var(--accent-border);
+      background: linear-gradient(180deg, var(--accent-soft), var(--chrome) 45%);
+    }
+
+    .dl-tag {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 5px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+
+    .dl-card h3 {
+      font-size: 17px;
+      margin-bottom: 6px;
+    }
+
+    .dl-card p {
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .dl-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      height: 40px;
+      border-radius: 9px;
+      font-size: 14px;
+      font-weight: 600;
+      border: 1px solid var(--divider-strong);
+      background: var(--surface);
+      color: var(--ink);
+      transition: all 0.15s ease;
+    }
+
+    .dl-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .dl-card.featured .dl-btn {
+      background: var(--accent);
+      border-color: transparent;
+      color: #fdfcf8;
+    }
+
+    html[data-theme="dark"] .dl-card.featured .dl-btn {
+      color: #111a19;
+    }
+
+    .dl-card.featured .dl-btn:hover {
+      background: var(--accent-hover);
+    }
+
+    /* Gatekeeper notice */
+    .notice {
+      background: var(--warn-bg);
+      border: 1px solid rgba(180, 112, 18, 0.22);
+      border-radius: 14px;
+      padding: 20px 24px;
+    }
+
+    .notice-title {
+      font-size: 14.5px;
+      font-weight: 650;
+      color: var(--warn-ink);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .notice p {
+      font-size: 13.5px;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .cmd-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 9px;
+      background: var(--surface);
+      border: 1px solid var(--divider);
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 13px;
+      color: var(--ink);
+      overflow-x: auto;
+    }
+
+    .copy-cmd {
+      flex-shrink: 0;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 1px solid var(--divider-strong);
+      background: var(--chrome);
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .copy-cmd:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--divider);
+      padding: 36px 0 48px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+
+    .footer-links a {
+      color: var(--muted);
+    }
+
+    .footer-links a:hover {
+      color: var(--ink);
+    }
+
+    @media (max-width: 860px) {
+      .features-grid,
+      .download-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .split-grid {
+        grid-template-columns: 1fr;
+      }
+      .nav-links {
+        display: none;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .features-grid,
+      .download-grid,
+      .shortcuts-grid {
+        grid-template-columns: 1fr;
+      }
+      .hero {
+        padding-top: 44px;
+      }
+      .seg-btn {
+        padding: 6px 10px;
+        font-size: 12.5px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <header class="nav">
+    <div class="container nav-inner">
+      <a href="#" class="brand">
+        <img src="images/favicon.png" alt="Tacode" />
+        <span>Tacode</span>
+      </a>
+
+      <nav class="nav-links" aria-label="主导航">
+        <a href="#preview">界面预览</a>
+        <a href="#features">核心特性</a>
+        <a href="#typography">字体与图标</a>
+        <a href="#shortcuts">快捷键</a>
+        <a href="#download">下载安装</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="切换浅色或深色主题">
+          <span id="theme-icon" aria-hidden="true">☀︎</span>
+          <span id="theme-label">深色</span>
+        </button>
+        <a class="icon-btn" href="https://github.com/Abelliuxl/tacode" target="_blank" rel="noopener">
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+          <span>GitHub</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container">
+        <div class="hero-icon-wrap">
+          <img class="hero-icon" src="images/icon.png" alt="Tacode 应用图标" />
+        </div>
+        <br />
+        <a class="version-pill" href="https://github.com/Abelliuxl/tacode/releases/tag/v0.1.0" target="_blank" rel="noopener">
+          <span class="dot"></span>
+          <span>v0.1.0 已发布 · Apple Silicon &amp; Intel 原生支持</span>
+        </a>
+
+        <h1>为中文与代码而生的<br /><span class="hero-accent">macOS 轻量纯文本编辑器</span></h1>
+
+        <p class="hero-lead">
+          每文稿一窗口，打开就能写。内置中英文 2∶1 严格等宽字体、按需创建的安全 Markdown 预览与轻量词法语法高亮——基于 Go 与 MyGo 原生渲染，无 Electron、零 CGO、干净克制。
+        </p>
+
+        <div class="cta-row">
+          <a class="btn-primary" href="#download">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>下载 macOS 版（v0.1.0）</span>
+          </a>
+          <a class="btn-secondary" href="https://github.com/Abelliuxl/tacode" target="_blank" rel="noopener">
+            <span>浏览源码与说明</span>
+          </a>
+        </div>
+
+        <p class="hero-meta">开源免费（MIT） · Go 1.27 + MyGo · 单包约 18 MB · 支持 Apple Silicon 与 Intel Mac</p>
+
+        <!-- Interactive Showcase -->
+        <div id="preview" class="stage">
+          <div class="stage-bar">
+            <div class="segmented" role="tablist" aria-label="界面视图切换">
+              <button class="seg-btn active" type="button" role="tab" aria-selected="true" data-view="editor">Markdown 编辑</button>
+              <button class="seg-btn" type="button" role="tab" aria-selected="false" data-view="preview">阅读预览</button>
+              <button class="seg-btn" type="button" role="tab" aria-selected="false" data-view="code">轻量代码高亮</button>
+              <button class="seg-btn" type="button" role="tab" aria-selected="false" data-view="settings">字体与对齐设置</button>
+            </div>
+          </div>
+
+          <div class="stage-frame">
+            <img id="stage-img" class="stage-img" src="screenshots/editor-light.png" alt="Tacode 界面预览" />
+            <p id="stage-caption" class="stage-caption">暖象牙纸面编辑区 · 中英文表格竖线严格按 2∶1 对齐，支持 ⌘ 点击网址</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Core Features -->
+    <section id="features" class="block">
+      <div class="container">
+        <div class="section-head">
+          <div class="eyebrow">Features</div>
+          <h2>删繁就简，把基础体验做到极致</h2>
+          <p class="section-sub">没有插件商店与后台索引进程，专注于打开、阅读、记录与保存纯文本的每一处细节。</p>
+        </div>
+
+        <div class="features-grid">
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>
+            </div>
+            <h3>中英文 2∶1 严格等宽</h3>
+            <p>内置基于 Sarasa Mono SC 1.0.44 裁剪的 <strong>Tacode Mono</strong>，配合冬青黑体简体中文，14 pt 下英文 7 pt、汉字 14 pt，并修正汉字后的 Tab 制表位。</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+            </div>
+            <h3>纸面浅色与沉静深色</h3>
+            <p>浅色采用暖象牙纸面（#fdfcf8）配品牌深青绿，深色采用沉静石墨灰（#1c1e20）。全控件主题统一注入，支持跟随系统或手动切换。</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </div>
+            <h3>沙箱级 Markdown 预览</h3>
+            <p>按 <code>⇧⌘P</code> 按需创建 680 px 舒适阅读排版，返回即释放并保留选区；通过 <code>os.OpenRoot</code> 仅读取本地同目录及子目录图片，绝不联网偷跑。</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            </div>
+            <h3>轻量词法语法高亮</h3>
+            <p>按文件名自动识别 MyGo 内置语言，不启动语言服务器；超过 2 MiB 的大文件及 TXT/日志自动降级为仅高亮网址，所有模式均支持 ⌘ 点击链接。</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15l2 2 4-4"/></svg>
+            </div>
+            <h3>严谨的 UTF-8 文稿保护</h3>
+            <p>原样保留 UTF-8 BOM 与原有换行符（LF / CRLF / 混合），遇 NUL 二进制数据或无效 UTF-8 编码直接拒绝打开，绝不静默损坏原文件。</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            </div>
+            <h3>原生渲染 · 零 CGO 单应用</h3>
+            <p>纯 Go 1.27 + MyGo 编译，无 Electron 与 WebView 开销；每文稿一窗口，关闭最后一窗即完全退出，不驻留后台、不打扰 Dock。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Typography & Document Icons -->
+    <section id="typography" class="block">
+      <div class="container">
+        <div class="section-head">
+          <div class="eyebrow">Craftsmanship</div>
+          <h2>看得见的对齐秩序与经典 Mac 质感</h2>
+          <p class="section-sub">从字符塑形宽度实测到 Finder 中的 TXT / MD 拟物文档图标，每处细节都反复打磨。</p>
+        </div>
+
+        <div class="split-grid">
+          <div class="specimen-box">
+            <div class="specimen-code">| 物品名称 | 型号 / 规格 | 备注         |
+| -------- | ----------- | ------------ |
+| 空白本子 | A6 暖白道林 | 随时记录灵感 |
+| 胶片相机 | 35mm / F2.8 | 晴天拍海面   |
+| 铅笔     | HB 原木六角 | 顺手好用     |</div>
+            <div class="specimen-badge">
+              <span class="dot"></span>
+              <span>默认 14 pt · 1 个汉字 = 2 个英文字符（14 pt : 7 pt），禁用连字与字距微调；设置页可搜索本机字体并实时校验 2∶1 对齐。</span>
+            </div>
+          </div>
+
+          <div class="doc-icons-card">
+            <div class="doc-icons-row">
+              <img src="images/txt-icon.png" alt="TXT 文档图标" />
+              <img src="images/md-icon.png" alt="MD 文档图标" />
+            </div>
+            <h3>配套 Finder 拟物文稿图标</h3>
+            <p>为 <code>.txt</code> / <code>.log</code> 与 <code>.md</code> / <code>.markdown</code> 定制高分辨率文档图标。在 Finder 中按 <code>⌘I</code> 将默认打开方式设为 Tacode 并点击“全部更改”即可生效。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Shortcuts -->
+    <section id="shortcuts" class="block">
+      <div class="container">
+        <div class="section-head">
+          <div class="eyebrow">Shortcuts</div>
+          <h2>顺手的原生快捷键</h2>
+          <p class="section-sub">遵循 macOS 习惯，双手无需离开键盘即可完成绝大多数操作。</p>
+        </div>
+
+        <div class="shortcuts-grid">
+          <div class="shortcut-item">
+            <span class="shortcut-desc">新建 / 打开文稿</span>
+            <span class="shortcut-keys"><kbd>⌘N</kbd><kbd>⌘O</kbd></span>
+          </div>
+          <div class="shortcut-item">
+            <span class="shortcut-desc">保存 / 另存为</span>
+            <span class="shortcut-keys"><kbd>⌘S</kbd><kbd>⇧⌘S</kbd></span>
+          </div>
+          <div class="shortcut-item">
+            <span class="shortcut-desc">切换 Markdown 预览</span>
+            <span class="shortcut-keys"><kbd>⇧⌘P</kbd></span>
+          </div>
+          <div class="shortcut-item">
+            <span class="shortcut-desc">文内查找</span>
+            <span class="shortcut-keys"><kbd>⌘F</kbd></span>
+          </div>
+          <div class="shortcut-item">
+            <span class="shortcut-desc">调节字号（11–28 pt）</span>
+            <span class="shortcut-keys"><kbd>⌘=</kbd><kbd>⌘-</kbd><kbd>⌘0</kbd></span>
+          </div>
+          <div class="shortcut-item">
+            <span class="shortcut-desc">打开字体与字号设置</span>
+            <span class="shortcut-keys"><kbd>⌘,</kbd></span>
+          </div>
+          <div class="shortcut-item">
+            <span class="shortcut-desc">打开正文中的 HTTP/HTTPS 链接</span>
+            <span class="shortcut-keys"><kbd>⌘</kbd> + 点击</span>
+          </div>
+          <div class="shortcut-item">
+            <span class="shortcut-desc">整篇复制原文（预览时同样生效）</span>
+            <span class="shortcut-keys">右上角双页按钮</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download -->
+    <section id="download" class="block">
+      <div class="container">
+        <div class="section-head">
+          <div class="eyebrow">Download</div>
+          <h2>下载 Tacode v0.1.0</h2>
+          <p class="section-sub">打开 <code>.dmg</code> 镜像后，将 <code>Tacode.app</code> 拖入 <code>Applications</code> 即可使用。</p>
+        </div>
+
+        <div class="download-grid">
+          <div class="dl-card featured">
+            <div>
+              <span class="dl-tag">推荐 · M1 / M2 / M3 / M4</span>
+              <h3>Apple Silicon (arm64)</h3>
+              <p>专为 Apple 芯片 Mac 构建，体积最精简，原生运行。</p>
+            </div>
+            <a class="dl-btn" href="https://github.com/Abelliuxl/tacode/releases/download/v0.1.0/Tacode-v0.1.0-macOS-arm64.dmg">
+              下载 arm64.dmg
+            </a>
+          </div>
+
+          <div class="dl-card">
+            <div>
+              <span class="dl-tag">Intel Mac</span>
+              <h3>Intel (x86_64)</h3>
+              <p>适用于搭载 Intel 处理器的经典 macOS 机型。</p>
+            </div>
+            <a class="dl-btn" href="https://github.com/Abelliuxl/tacode/releases/download/v0.1.0/Tacode-v0.1.0-macOS-x86_64.dmg">
+              下载 x86_64.dmg
+            </a>
+          </div>
+
+          <div class="dl-card">
+            <div>
+              <span class="dl-tag">全机型通用</span>
+              <h3>Universal (arm64 + x86_64)</h3>
+              <p>通用二进制单包，无需区分处理器架构，即下即用。</p>
+            </div>
+            <a class="dl-btn" href="https://github.com/Abelliuxl/tacode/releases/download/v0.1.0/Tacode-v0.1.0-macOS-universal.dmg">
+              下载 universal.dmg
+            </a>
+          </div>
+        </div>
+
+        <div class="notice">
+          <div class="notice-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span>首次启动提示说明（ad-hoc 临时签名，未公证）</span>
+          </div>
+          <p>
+            安装包采用本机 ad-hoc 签名，未经 Apple 开发者公证。将 <code>Tacode.app</code> 拖入 <code>/Applications</code> 后，若首次打开被 macOS Gatekeeper 拦截，在终端执行下方命令移除下载隔离属性即可（也可在“系统设置 → 隐私与安全性”点击“仍要打开”）：
+          </p>
+          <div class="cmd-box">
+            <code id="quarantine-cmd">xattr -dr com.apple.quarantine /Applications/Tacode.app</code>
+            <button id="copy-cmd-btn" class="copy-cmd" type="button">复制命令</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>
+        <strong>Tacode</strong> · MIT License · 基于 Go 与 <a href="https://github.com/egoist/mygo" target="_blank" rel="noopener">MyGo</a> 构建 · 字体遵循 SIL OFL 1.1
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/Abelliuxl/tacode" target="_blank" rel="noopener">GitHub 仓库</a>
+        <a href="https://github.com/Abelliuxl/tacode/releases" target="_blank" rel="noopener">全部版本</a>
+        <a href="https://github.com/Abelliuxl/tacode/issues" target="_blank" rel="noopener">问题反馈</a>
+        <a href="https://github.com/Abelliuxl/tacode/blob/main/packaging/Notices.txt" target="_blank" rel="noopener">依赖许可</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var views = {
+        editor: {
+          caption: '暖象牙纸面 / 沉静石墨编辑区 · 中英文表格竖线严格按 2∶1 对齐，支持 ⌘ 点击网址',
+          compact: false
+        },
+        preview: {
+          caption: '按需创建 Markdown 阅读视图（⇧⌘P）· 680 px 舒适列宽，本地图片沙箱保护',
+          compact: false
+        },
+        code: {
+          caption: '轻量词法语法高亮 · 按文件名自动识别，不启动语言服务器，大文件自动降级',
+          compact: false
+        },
+        settings: {
+          caption: '字体与字号设置（⌘,）· 搜索本机字体并实时测量中英文 2∶1 对齐状态',
+          compact: true
+        }
+      };
+
+      var currentView = 'editor';
+      var stageImg = document.getElementById('stage-img');
+      var stageCaption = document.getElementById('stage-caption');
+      var themeToggle = document.getElementById('theme-toggle');
+      var themeIcon = document.getElementById('theme-icon');
+      var themeLabel = document.getElementById('theme-label');
+      var segBtns = document.querySelectorAll('.seg-btn');
+
+      function getTheme() {
+        return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+      }
+
+      function renderStage() {
+        var theme = getTheme();
+        var info = views[currentView];
+        stageImg.src = 'screenshots/' + currentView + '-' + theme + '.png';
+        stageImg.classList.toggle('compact', !!info.compact);
+        stageCaption.textContent = info.caption;
+      }
+
+      function syncThemeButton() {
+        var dark = getTheme() === 'dark';
+        themeIcon.textContent = dark ? '☀︎' : '☾';
+        themeLabel.textContent = dark ? '浅色' : '深色';
+      }
+
+      themeToggle.addEventListener('click', function () {
+        var next = getTheme() === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        localStorage.setItem('tacode-theme', next);
+        syncThemeButton();
+        renderStage();
+      });
+
+      segBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          currentView = btn.getAttribute('data-view');
+          segBtns.forEach(function (b) {
+            var active = b === btn;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-selected', active ? 'true' : 'false');
+          });
+          renderStage();
+        });
+      });
+
+      var copyBtn = document.getElementById('copy-cmd-btn');
+      var cmdText = document.getElementById('quarantine-cmd').textContent;
+      copyBtn.addEventListener('click', function () {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(cmdText).then(function () {
+            copyBtn.textContent = '已复制 ✓';
+            setTimeout(function () { copyBtn.textContent = '复制命令'; }, 1600);
+          });
+        }
+      });
+
+      syncThemeButton();
+      renderStage();
+    })();
+  </script>
+</body>
+</html>
