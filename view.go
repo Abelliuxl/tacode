@@ -55,6 +55,7 @@ func titleIcon(path string) *ui.Bitmap {
 
 type page struct {
 	edit           *editor.State
+	syntaxPath     string
 	tabs           tabLayout
 	linkPress      *ui.InputEvent
 	preview        bool
@@ -77,6 +78,7 @@ func (p *page) load(b *editor.Buffer) {
 		font = p.edit.Font
 	}
 	p.tabs = tabLayout{}
+	p.syntaxPath = ""
 	p.edit = &editor.State{
 		Buffer: b, Font: font, LineHeight: 1.65,
 		Label: "正文", SoftWrap: true, TabSize: tabSize, Whitespace: editor.WhitespaceNone,
@@ -168,6 +170,7 @@ func appTheme(dark bool) *ui.Theme {
 }
 
 func (p *page) draw(c *ui.Context, state mygo.DocumentState) {
+	p.updateSyntax(state.Path)
 	dark := c.Theme().Dark
 	c.SetTheme(appTheme(dark))
 	pal := colors(dark)
